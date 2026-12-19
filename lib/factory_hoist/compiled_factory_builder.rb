@@ -107,7 +107,7 @@ module FactoryHoist
 
       def generated_source(token, ir)
         assignments = ir[:assigned].map { |name| "    object.#{name} = #{name}" }.join("\n")
-        known = (ir[:assigned] | ir[:ignored]).map(&:inspect).join(", ")
+        known = (ir[:assigned] | ir[:transient]).map(&:inspect).join(", ")
         readers = ir[:attributes].map do |attribute|
           name = attribute.name
           <<~RUBY
@@ -141,7 +141,9 @@ module FactoryHoist
 
         attributes = factory.send(:attributes).to_a
         klass = factory.build_class
-        assigned = attributes.reject(&:ignored).map(&:name)
+        transient, assigned = attributes.partition do |attribute|
+          attribute.respond_to?(:transient) ? attribute.transient : attribute.ignored
+        end
         names = attributes.map(&:name)
         reserved = Evaluator.instance_methods(true) | Evaluator.private_instance_methods(true) | [:build]
         required_arguments = klass.instance_method(:initialize).parameters.any? do |type, _name|
@@ -158,8 +160,8 @@ module FactoryHoist
           class_name: klass.name,
           klass: klass,
           attributes: attributes,
-          assigned: assigned,
-          ignored: attributes.select(&:ignored).map(&:name)
+          assigned: assigned.map(&:name),
+          transient: transient.map(&:name)
         }
       end
     end

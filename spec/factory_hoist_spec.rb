@@ -210,6 +210,13 @@ FactoryBot.define do
     email { "#{first_name.downcase}.#{last_name.downcase}@example.test" }
   end
 
+  factory :transient_fast_build_user, class: FastBuildUser do
+    transient do
+      domain { "example.test" }
+    end
+    email { "ada@#{domain}" }
+  end
+
   factory :model_method_fast_build_user, class: FastBuildUser do
     first_name { model_prefix }
   end
@@ -276,6 +283,13 @@ RSpec.describe FactoryHoist::CompiledFactoryBuilder do
     expect(user).to be_a(FastBuildUser)
     expect(user.email).to eq("grace.lovelace@example.test")
     expect(File).to exist(described_class.compiled_source_path(:fast_build_user))
+  end
+
+  it "uses transient overrides without assigning them to the model" do
+    user = FactoryHoist.build(:transient_fast_build_user, domain: "custom.test")
+
+    expect(user.email).to eq("ada@custom.test")
+    expect(File).to exist(described_class.compiled_source_path(:transient_fast_build_user))
   end
 
   it "falls back to FactoryBot when callbacks affect build semantics" do
