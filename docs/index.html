@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Share test data across RSpec examples | factory_hoist</title>
+  <meta name="description" content="Share FactoryBot data safely across RSpec examples.">
+  <link rel="icon" href="./gem.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Project">
+    <a class="brand" href="./"><img src="./gem.svg" width="36" height="36" alt="">factory_hoist</a>
+    <a href="./reference/">Reference Guide</a><a href="https://github.com/ydah/factory_hoist">GitHub <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+<main>
+  <div class="intro">
+    <h1>Share test data across RSpec examples</h1>
+    <p>Share FactoryBot data safely across RSpec examples.</p>
+    <div class="actions">
+      <a class="primary" href="#start">Get started <span aria-hidden="true">→</span></a>
+      <a href="./reference/">Reference Guide</a>
+    </div>
+  </div>
+  <div class="start" id="start">
+    <section>
+      <h2>Quick start</h2>
+      <p>Install from RubyGems with Ruby ≥ 3.2.0.</p>
+      <pre><code>gem install factory_hoist</code></pre>
+      <a href="https://github.com/ydah/factory_hoist#installation">Installation on GitHub</a>
+      <a href="https://rubygems.org/gems/factory_hoist">Releases on RubyGems</a>
+    </section>
+    <section class="example">
+      <h2>Example <small>Ruby</small></h2>
+      <pre tabindex="0"><code>RSpec.describe Order do
+  hoist(:company)
+  hoist(:user) { {company: company} }
+
+  context "paid" do
+    hoist(:order) { {user: user, state: :paid} }
+
+    it "can update its isolated copy" do
+      order.update!(state: :cancelled)
+      expect(order.state).to eq("cancelled")
+    end
+
+    it "preserves relationships" do
+      expect(order.user).to equal(user)
+    end
+  end
+end</code></pre>
+      <a href="https://github.com/ydah/factory_hoist#quick-start">View example on main <span aria-hidden="true">↗</span></a>
+    </section>
+  </div>
+</main>
+<footer>
+  <a href="https://rubygems.org/gems/factory_hoist">RubyGems</a>
+  <a href="https://github.com/ydah/factory_hoist#readme">README</a>
+  <a href="https://github.com/ydah/factory_hoist/issues">Issues</a>
+</footer>
+</body>
+</html>

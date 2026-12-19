@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reference Guide | factory_hoist</title>
+  <meta name="description" content="Share FactoryBot data safely across RSpec examples.">
+  <link rel="icon" href="../gem.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Project">
+    <a class="brand" href="../"><img src="../gem.svg" width="36" height="36" alt="">factory_hoist</a>
+    <a href="https://github.com/ydah/factory_hoist">GitHub <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+<main class="manual">
+  <aside><details open><summary>On this page</summary>
+<a href="#quick-start">Quick Start</a>
+<a href="#usage">Usage</a>
+<a href="#configuration">Configuration</a>
+<a href="#how-it-works">How It Works</a>
+<a href="#constraints">Constraints</a>
+</details></aside>
+  <article>
+    <h1>Reference Guide</h1>
+    <p>Examples and options from the <a href="https://github.com/ydah/factory_hoist#readme">factory_hoist README on main</a>. Check the <a href="https://rubygems.org/gems/factory_hoist">published version</a> for release availability.</p>
+<h2 id="quick-start">Quick Start</h2>
+<p>Load FactoryHoist from your test helper:</p>
+<pre><code class="language-ruby">require &quot;factory_hoist&quot;
+</code></pre>
+<p>Declare shared factories with <code>hoist</code>:</p>
+<pre><code class="language-ruby">RSpec.describe Order do
+  hoist(:company)
+  hoist(:user) { {company: company} }
+
+  context &quot;paid&quot; do
+    hoist(:order) { {user: user, state: :paid} }
+
+    it &quot;can update its isolated copy&quot; do
+      order.update!(state: :cancelled)
+      expect(order.state).to eq(&quot;cancelled&quot;)
+    end
+
+    it &quot;preserves relationships&quot; do
+      expect(order.user).to equal(user)
+    end
+  end
+end
+</code></pre>
+<p>The declaration name is used as the FactoryBot factory name by default. FactoryHoist creates each hoisted record once, rolls example changes back, and lazily copies the visible object graph for each example.</p>
+<h2 id="usage">Usage</h2>
+<h3>Traits, factories, and attributes</h3>
+<p>Pass an alternate factory name, traits, and attributes after the declaration name:</p>
+<pre><code class="language-ruby">hoist(:admin, :user, :admin, active: true)
+</code></pre>
+<p>A declaration block returns dynamic attributes and can reference ancestor declarations:</p>
+<pre><code class="language-ruby">hoist(:account)
+hoist(:owner) { {account: account} }
+</code></pre>
+<h3>Direct factory APIs</h3>
+<p>FactoryHoist mirrors FactoryBot's direct APIs and preserves their block behavior:</p>
+<pre><code class="language-ruby">FactoryHoist.build(:user)
+FactoryHoist.create(:user)
+FactoryHoist.build_list(:user, 3)
+FactoryHoist.create_list(:user, 3)
+</code></pre>
+<h3>Fast Build</h3>
+<p>Simple callback-free builds are compiled to a Ruby file under the system temporary directory and bypass FactoryBot's evaluation pipeline. Traits, callbacks, required constructors, and unsupported definitions automatically fall back to FactoryBot.</p>
+<p>Run the fixed-condition benchmark with:</p>
+<pre><code class="language-bash">bundle exec ruby bench/fast_build.rb
+</code></pre>
+<h3>Bulk insertion</h3>
+<p><code>unsafe_bulk_insert</code> uses FactoryBot's <code>attributes_for</code> and ActiveRecord's <code>insert_all!</code>:</p>
+<pre><code class="language-ruby">FactoryHoist.unsafe_bulk_insert(:user, 10_000)
+</code></pre>
+<p>It intentionally skips validations and callbacks, so use it only for performance tests and seed data.</p>
+<h3>Advice and statistics</h3>
+<p>Run the selected RSpec suite and report repeated literal factory calls, unused hoists, degradation, and the most expensive materializations:</p>
+<pre><code class="language-bash">bundle exec factory_hoist advise spec/
+</code></pre>
+<p>Runtime counters are also available through <code>FactoryHoist.stats.to_h</code>.</p>
+<h3>Parallel databases</h3>
+<p>Clone a disconnected PostgreSQL template under an advisory lock, or a SQLite database through SQLite's online backup API:</p>
+<pre><code class="language-ruby">FactoryHoist.clone_database(
+  source: &quot;postgresql:///app_test_template&quot;,
+  target: &quot;app_test_1&quot;,
+  adapter: :postgresql
+)
+</code></pre>
+<h2 id="configuration">Configuration</h2>
+<p>Configure FactoryHoist in your test helper:</p>
+<pre><code class="language-ruby">FactoryHoist.configure do |config|
+  config.subxid_budget = 60
+  config.suite_seed = ENV.fetch(&quot;FACTORY_HOIST_SEED&quot;, 0).to_i
+  config.paranoid_mode = false
+end
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Type</th>
+<th style="text-align:right">Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>factory_adapter</code></td>
+<td>Callable</td>
+<td style="text-align:right"><code>nil</code></td>
+<td>Override FactoryBot for custom factory backends</td>
+</tr>
+<tr>
+<td><code>paranoid_mode</code></td>
+<td>Boolean</td>
+<td style="text-align:right"><code>false</code></td>
+<td>Reject changes to hoisted ActiveRecord rows inside an example</td>
+</tr>
+<tr>
+<td><code>subxid_budget</code></td>
+<td>Integer</td>
+<td style="text-align:right"><code>60</code></td>
+<td>Rebuild an owned outer transaction after this many examples</td>
+</tr>
+<tr>
+<td><code>suite_seed</code></td>
+<td>Integer</td>
+<td style="text-align:right"><code>0</code></td>
+<td>Seed deterministic declaration and Faker values</td>
+</tr>
+</tbody>
+</table>
+<p>Set <code>subxid_budget</code> to <code>0</code> to disable rebuilding. Rebuilding is deferred while an active <code>before(:context)</code> hook has written database state that FactoryHoist cannot rematerialize; move that setup into <code>hoist</code> when the budget must remain strict.</p>
+<h2 id="how-it-works">How It Works</h2>
+<ol>
+<li>Scheduler Analysis inspects selected RSpec examples and finds referenced declarations</li>
+<li>LCA Placement schedules each declaration at the nearest shared example-group boundary</li>
+<li>Group Materialization creates the records inside an outer transaction and group savepoint</li>
+<li>Example Isolation opens a savepoint and lazily copies the visible object graph for each example</li>
+<li>Rollback discards example changes immediately and group data when the group exits</li>
+<li>Safe Degradation creates values locally when static scheduling or copying is unsafe</li>
+</ol>
+<h2 id="constraints">Constraints</h2>
+<ul>
+<li>Minitest accepts the same DSL but creates values once per test because it has no portable example-group lifecycle.</li>
+<li>Declarations that use example-local helpers, instance variables, <code>initialize_with</code>, or <code>to_create</code> are created inside the example transaction instead of being shared.</li>
+<li><code>after_commit</code> does not fire inside the managed transaction.</li>
+<li>Objects that <code>Marshal</code> cannot copy use example-local creation and increment the degradation counter.</li>
+<li>DatabaseCleaner truncation is incompatible and emits a warning; use its transaction strategy.</li>
+<li>System specs need a shared database connection. Multi-database applications are not supported.</li>
+<li>Raw SQL and <code>update_all</code> are rolled back between examples but can still create ordering effects inside one example.</li>
+</ul>
+  </article>
+</main>
+<footer>
+  <a href="https://rubygems.org/gems/factory_hoist">RubyGems</a>
+  <a href="https://github.com/ydah/factory_hoist#readme">README</a>
+  <a href="https://github.com/ydah/factory_hoist/issues">Issues</a>
+</footer>
+</body>
+</html>
